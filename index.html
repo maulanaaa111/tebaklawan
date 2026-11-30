@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCGG Opponent Radar - Pseudo-Random Pool Eliminasi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Rajdhani for Tactical Gaming UI -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Rajdhani:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        gaming: ['Rajdhani', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            900: '#0f172a',
+                            950: '#080c14',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar & subtle radar glow effects */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #080c14;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #10b981;
+        }
+        .tap-highlight-transparent {
+            -webkit-tap-highlight-color: transparent;
+        }
+        @keyframes emerald-pulse {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.25);
+                border-color: rgba(16, 185, 129, 0.75);
+            }
+            50% {
+                box-shadow: 0 0 18px 2px rgba(99, 102, 241, 0.25);
+                border-color: rgba(52, 211, 153, 0.95);
+            }
+        }
+        .radar-card-glow {
+            animation: emerald-pulse 2.8s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-emerald-500 selection:text-slate-950">
+
+    <!-- 1. STICKY HEADER -->
+    <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-indigo-950/80 px-4 py-3 shadow-xl">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand & Title -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-indigo-500 to-amber-500 p-0.5 shadow-lg shadow-emerald-500/20 shrink-0">
+                    <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+                        <i class="fa-solid fa-radar text-emerald-400 text-lg"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="font-gaming font-extrabold text-xl sm:text-2xl tracking-wide text-white leading-none">
+                            MCGG <span class="text-emerald-400">OPPONENT</span> RADAR
+                        </h1>
+                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 rounded-full">
+                            Pseudo-Random Pool Eliminasi
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">Tracker Kocokan Acak & Catatan Posisi Musuh</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons: Undo & Reset Match -->
+            <div class="flex items-center gap-2 ml-auto sm:ml-0">
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
+                    <span class="text-[11px] uppercase font-semibold text-slate-400">Ronde</span>
+                    <span id="header-round-num" class="font-gaming font-extrabold text-lg text-indigo-400 leading-none">1</span>
+                </div>
+
+                <button onclick="undoLastAction()" id="btn-undo" disabled
+                    class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none active:scale-95 text-slate-200 border border-slate-700 px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+                    title="Batalkan input ronde terakhir">
+                    <i class="fa-solid fa-rotate-left text-amber-400"></i>
+                    <span>Undo</span>
+                </button>
+
+                <button onclick="openResetModal()"
+                    class="bg-rose-500/15 hover:bg-rose-500/25 active:scale-95 text-rose-400 border border-rose-500/30 px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span>Reset Match</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-4 flex flex-col gap-5">
+
+        <!-- 6. LOG RIWAYAT PERTANDINGAN HORIZONTAL (Top Strip) -->
+        <section class="bg-slate-900/90 border border-indigo-950/70 rounded-2xl p-3 shadow-md">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-timeline text-indigo-400 text-xs"></i>
+                    <h2 class="font-gaming font-bold text-sm uppercase tracking-wider text-slate-300">
+                        Log Riwayat Pertandingan (Ronde 1 – Sekarang)
+                    </h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="recordCreepRound()"
+                        class="bg-indigo-500/15 hover:bg-indigo-500/25 active:scale-95 border border-indigo-500/30 text-indigo-300 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 cursor-pointer"
+                        title="Catat ronde monster/creep tanpa mengubah pool lawan">
+                        <i class="fa-solid fa-dragon text-[10px]"></i>
+                        <span>+ Ronde Creep</span>
+                    </button>
+                    <span id="history-count-badge" class="text-[11px] font-semibold text-slate-400">0 Ronde</span>
+                </div>
+            </div>
+
+            <div id="horizontal-history-bar" class="flex items-center gap-2 overflow-x-auto pb-1.5">
+                <!-- Horizontal Round Pills injected via JS -->
+            </div>
+        </section>
+
+        <!-- 2. PANEL KONTROL POOL KOCOKAN -->
+        <section class="bg-gradient-to-r from-slate-900 via-indigo-950/30 to-slate-900 border border-indigo-500/30 rounded-2xl p-4 shadow-xl">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                
+                <!-- Left: Active Players & Odds Telemetry (5 Cols) -->
+                <div class="lg:col-span-5 flex flex-col gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-bold text-slate-200">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Pemain Aktif: <span id="active-players-text" class="text-emerald-400 font-gaming text-base">8/8</span>
+                        </span>
+
+                        <!-- Odd Number Mirror Warning Badge -->
+                        <span id="global-mirror-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-xs font-bold text-amber-300">
+                            <i class="fa-solid fa-clone"></i>
+                            <span>Lobby Ganjil: Potensi Mirror!</span>
+                        </span>
+                    </div>
+
+                    <!-- Big Probability Indicator -->
+                    <div class="bg-slate-950/90 border border-emerald-500/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">
+                                Peluang Acak Ronde Berikutnya
+                            </span>
+                            <span id="odds-summary-text" class="font-gaming font-extrabold text-xl sm:text-2xl text-emerald-400">
+                                1 dari 7 Kandidat • Peluang 14%
+                            </span>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                            <i class="fa-solid fa-dice text-lg"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Cooldown Rule Controls (7 Cols) -->
+                <div class="lg:col-span-7 bg-slate-950/70 border border-slate-800/90 rounded-xl p-3.5 flex flex-col gap-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-sliders text-indigo-400"></i>
+                            <span>Pengaturan Cooldown (Lawan Terakhir Kebal Ketemu Lagi):</span>
+                        </span>
+                        <span id="active-cd-label" class="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                            Aktif: 4 Lawan Terakhir
+                        </span>
+                    </div>
+
+                    <!-- Cooldown Mode Buttons -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button onclick="setCooldownMode('AUTO')" id="cd-btn-AUTO"
+                            class="cd-mode-btn px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            <span>Auto-Adaptif</span>
+                        </button>
+                        <button onclick="setCooldownMode(2)" id="cd-btn-2"
+                            class="cd-mode-btn px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer">
+                            Manual: 2 Ronde
+                        </button>
+                        <button onclick="setCooldownMode(3)" id="cd-btn-3"
+                            class="cd-mode-btn px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer">
+                            Manual: 3 Ronde
+                        </button>
+                        <button onclick="setCooldownMode(4)" id="cd-btn-4"
+                            class="cd-mode-btn px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer">
+                            Manual: 4 Ronde
+                        </button>
+                    </div>
+
+                    <p id="cd-explanation-text" class="text-[11px] text-slate-400 leading-relaxed">
+                        Mode Auto-Adaptif otomatis menyesuaikan jumlah cooldown berdasarkan sisa pemain hidup di lobby.
+                    </p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 3. ZONA 1: DALAM KOCOKAN (KANDIDAT LAWAN BERIKUTNYA) -->
+        <section class="flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 pb-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-3 h-3 rounded-full bg-emerald-400 shadow-md shadow-emerald-400/50"></span>
+                    <h2 class="font-gaming font-extrabold text-xl sm:text-2xl text-white tracking-wide uppercase">
+                        Zona 1 — Dalam Kocokan <span class="text-emerald-400 text-sm sm:text-base font-sans font-semibold normal-case">(Kandidat Lawan Berikutnya)</span>
+                    </h2>
+                </div>
+                <span id="zone1-count-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                    7 Kandidat Aktif
+                </span>
+            </div>
+
+            <!-- Grid of Candidate Cards -->
+            <div id="zone1-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                <!-- Candidate Cards injected via JS -->
+            </div>
+        </section>
+
+        <!-- 4. ZONA 2: AMAN / COOLDOWN (BARU DILAWAN) -->
+        <section class="flex flex-col gap-3 pt-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                    <h2 class="font-gaming font-extrabold text-lg sm:text-xl text-amber-300 tracking-wide uppercase">
+                        Zona 2 — Aman / Cooldown <span class="text-slate-400 text-xs sm:text-sm font-sans font-normal normal-case">(Baru Dilawan, Keluar Sementara dari Kocokan)</span>
+                    </h2>
+                </div>
+                <span id="zone2-count-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    0 Aman
+                </span>
+            </div>
+
+            <div id="zone2-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                <!-- Cooldown Cards injected via JS -->
+            </div>
+        </section>
+
+        <!-- 5. ZONA 3: TERELIMINASI -->
+        <section id="zone3-section" class="flex flex-col gap-3 pt-2 pb-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-skull text-rose-500 text-sm"></i>
+                    <h2 class="font-gaming font-bold text-base sm:text-lg text-slate-400 tracking-wide uppercase">
+                        Zona 3 — Tereliminasi (<span id="zone3-count-num">0</span>)
+                    </h2>
+                </div>
+            </div>
+
+            <div id="zone3-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                <!-- Eliminated Cards injected via JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Custom Confirmation Modal for Reset Match (No native confirm/alert!) -->
+    <div id="reset-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+            <div class="flex items-center gap-3 text-rose-400 mb-3">
+                <div class="w-10 h-10 rounded-full bg-rose-500/15 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 class="font-gaming font-bold text-xl text-white">Reset Match Baru?</h3>
+            </div>
+            <p class="text-sm text-slate-300 mb-5 leading-relaxed">
+                Semua data nama musuh, sinergi, catatan posisi, status gugur, dan log riwayat ronde akan dikembalikan ke awal untuk match baru.
+            </p>
+            <div class="flex items-center justify-end gap-2.5">
+                <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer">
+                    Batal
+                </button>
+                <button onclick="confirmResetMatch()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20 transition cursor-pointer">
+                    Ya, Reset Match
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // ==========================================
+        // 1. KONFIGURASI & DEFAULT DATA
+        // ==========================================
+        const STORAGE_KEY = 'mcgg_opponent_radar_state_v2';
+
+        const SYNERGY_OPTIONS = [
+            '',
+            'Astro Power',
+            'Nature Spirit',
+            'Northern Vale',
+            'Swordsman',
+            'Mage',
+            'Marksman',
+            'Guardian',
+            'Weapon Master',
+            'Mystic',
+            'FAIRY TAIL',
+            'Dragonslayer',
+            'Dawnbringer',
+            'Frostrider',
+            'SPECTRE',
+            'Deadeye',
+            'Stargazer',
+            'Swiftblade',
+            'Bruiser',
+            'Defender'
+        ];
+
+        const DEFAULT_OPPONENTS = [
+            { id: 'p1', slot: 1, name: 'Musuh P1', synergy: '', note: '', eliminated: false },
+            { id: 'p2', slot: 2, name: 'Musuh P2', synergy: '', note: '', eliminated: false },
+            { id: 'p3', slot: 3, name: 'Musuh P3', synergy: '', note: '', eliminated: false },
+            { id: 'p4', slot: 4, name: 'Musuh P4', synergy: '', note: '', eliminated: false },
+            { id: 'p5', slot: 5, name: 'Musuh P5', synergy: '', note: '', eliminated: false },
+            { id: 'p6', slot: 6, name: 'Musuh P6', synergy: '', note: '', eliminated: false },
+            { id: 'p7', slot: 7, name: 'Musuh P7', synergy: '', note: '', eliminated: false }
+        ];
+
+        let appState = {
+            opponents: JSON.parse(JSON.stringify(DEFAULT_OPPONENTS)),
+            history: [], // Array of { round, type: 'PVP'|'CREEP', opponentId, opponentName, synergy, isOverride }
+            cooldownMode: 'AUTO' // 'AUTO' | 2 | 3 | 4
+        };
+
+        // ==========================================
+        // 2. LOCALSTORAGE PERSISTENCE
+        // ==========================================
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && Array.isArray(parsed.opponents) && parsed.opponents.length === 7) {
+                        appState.opponents = parsed.opponents;
+                    }
+                    if (parsed && Array.isArray(parsed.history)) {
+                        appState.history = parsed.history;
+                    }
+                    if (parsed && (parsed.cooldownMode === 'AUTO' || [2, 3, 4].includes(parsed.cooldownMode))) {
+                        appState.cooldownMode = parsed.cooldownMode;
+                    }
+                }
+            } catch (err) {
+                console.error('Error loading state:', err);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (err) {
+                console.error('Error saving state:', err);
+            }
+        }
+
+        // ==========================================
+        // 3. PSEUDO-RANDOM POOL ELIMINASI ENGINE
+        // ==========================================
+        /**
+         * Menentukan jumlah lawan terakhir yang kebal ketemu lagi (Cooldown).
+         * - Jika AUTO: menyesuaikan jumlah musuh hidup di lobby.
+         * - Jika Manual (2/3/4): dibatasi maksimal (aliveEnemyCount - 1) agar minimal selalu ada 1 kandidat di kocokan.
+         */
+        function getEffectiveCooldown(aliveEnemyCount) {
+            if (aliveEnemyCount <= 1) return 0; // 1v1 Final: 100% ketemu musuh terakhir
+
+            let desiredCD = 4;
+            if (appState.cooldownMode === 'AUTO') {
+                if (aliveEnemyCount >= 7) desiredCD = 4;      // 8 pemain hidup -> 4 CD, 3 di kocokan
+                else if (aliveEnemyCount >= 5) desiredCD = 3; // 6-7 pemain hidup -> 3 CD, 2-3 di kocokan
+                else if (aliveEnemyCount === 4) desiredCD = 2;// 5 pemain hidup -> 2 CD, 2 di kocokan
+                else desiredCD = 1;                           // 3-4 pemain hidup -> 1 CD, 1-2 di kocokan
+            } else {
+                desiredCD = Number(appState.cooldownMode);
+            }
+
+            // Pastikan minimal 1 musuh tetap berada di Zona 1 (Dalam Kocokan)
+            return Math.min(desiredCD, aliveEnemyCount - 1);
+        }
+
+        function computePoolState() {
+            const aliveEnemies = appState.opponents.filter(o => !o.eliminated);
+            const eliminatedEnemies = appState.opponents.filter(o => o.eliminated);
+            const aliveEnemyCount = aliveEnemies.length;
+            const totalActivePlayers = aliveEnemyCount + 1; // Anda + musuh hidup
+            const isOddLobby = totalActivePlayers % 2 === 1 && totalActivePlayers > 1;
+
+            const effectiveCD = getEffectiveCooldown(aliveEnemyCount);
+            const pvpHistory = appState.history.filter(h => h.type === 'PVP');
+
+            // Ambil ID musuh hidup yang paling terakhir dilawan sejumlah effectiveCD
+            const cooldownIds = [];
+            for (let i = pvpHistory.length - 1; i >= 0; i--) {
+                if (cooldownIds.length >= effectiveCD) break;
+                const oppId = pvpHistory[i].opponentId;
+                const isAlive = aliveEnemies.some(e => e.id === oppId);
+                if (isAlive && !cooldownIds.includes(oppId)) {
+                    cooldownIds.push(oppId);
+                }
+            }
+
+            // Hitung jarak ronde terakhir bertemu tiap musuh
+            const roundsAgoMap = {};
+            pvpHistory.forEach((entry, index) => {
+                roundsAgoMap[entry.opponentId] = pvpHistory.length - index;
+            });
+
+            let inPool = [];
+            let inCooldown = [];
+
+            aliveEnemies.forEach(enemy => {
+                const roundsAgo = roundsAgoMap[enemy.id] || null;
+                if (cooldownIds.includes(enemy.id)) {
+                    inCooldown.push({ ...enemy, roundsAgo });
+                } else {
+                    inPool.push({ ...enemy, roundsAgo });
+                }
+            });
+
+            // Urutkan Zona 1: yang belum pernah dilawan atau terlama dilawan di depan
+            inPool.sort((a, b) => {
+                const valA = a.roundsAgo === null ? 9999 : a.roundsAgo;
+                const valB = b.roundsAgo === null ? 9999 : b.roundsAgo;
+                return valB - valA;
+            });
+
+            // Hitung peluang acak (%) yang setara untuk setiap kandidat dalam kocokan
+            const candidateCount = inPool.length;
+            const baseChance = candidateCount > 0 ? Math.round(100 / candidateCount) : 0;
+            inPool = inPool.map((item, idx) => {
+                const chance = idx === candidateCount - 1 && candidateCount > 0
+                    ? Math.max(1, 100 - baseChance * (candidateCount - 1))
+                    : baseChance;
+                return { ...item, chance };
+            });
+
+            // Urutkan Zona 2: yang paling baru dilawan (1 ronde lalu) di depan
+            inCooldown.sort((a, b) => (a.roundsAgo || 99) - (b.roundsAgo || 99));
+
+            return {
+                totalActivePlayers,
+                aliveEnemyCount,
+                isOddLobby,
+                effectiveCD,
+                inPool,
+                inCooldown,
+                eliminatedEnemies,
+                candidateCount,
+                baseChance
+            };
+        }
+
+        // ==========================================
+        // 4. INTERACTION HANDLERS
+        // ==========================================
+        function setCooldownMode(mode) {
+            appState.cooldownMode = mode;
+            saveState();
+            updateUI();
+        }
+
+        function recordBattle(opponentId, isOverride = false) {
+            const enemy = appState.opponents.find(o => o.id === opponentId);
+            if (!enemy || enemy.eliminated) return;
+
+            const roundNum = appState.history.length + 1;
+            appState.history.push({
+                round: roundNum,
+                type: 'PVP',
+                opponentId: enemy.id,
+                opponentName: enemy.name,
+                synergy: enemy.synergy,
+                isOverride
+            });
+
+            saveState();
+            updateUI();
+
+            if (isOverride) {
+                showToast(`⚠️ Override R${roundNum}: Tetap ketemu ${enemy.name}! Pool diperbarui.`, 'warning');
+            } else {
+                showToast(`⚔️ R${roundNum}: Abis lawan ${enemy.name}! Dipindah ke Zona Cooldown.`, 'success');
+            }
+        }
+
+        function recordCreepRound() {
+            const roundNum = appState.history.length + 1;
+            appState.history.push({
+                round: roundNum,
+                type: 'CREEP',
+                opponentId: null,
+                opponentName: 'Creep / Monster',
+                synergy: '',
+                isOverride: false
+            });
+
+            saveState();
+            updateUI();
+            showToast(`🐉 R${roundNum}: Ronde Creep dicatat (Pool lawan tetap).`, 'info');
+        }
+
+        function undoLastAction() {
+            if (appState.history.length === 0) return;
+            const removed = appState.history.pop();
+            saveState();
+            updateUI();
+            showToast(`↩️ Ronde ${removed.round} (${removed.opponentName}) dibatalkan.`, 'warning');
+        }
+
+        function updateOpponentData(opponentId, field, value) {
+            const enemy = appState.opponents.find(o => o.id === opponentId);
+            if (!enemy) return;
+
+            if (field === 'name') {
+                enemy.name = value.trim() || `Musuh P${enemy.slot}`;
+            } else if (field === 'synergy') {
+                enemy.synergy = value;
+            } else if (field === 'note') {
+                enemy.note = value.trim();
+            }
+
+            saveState();
+            // Update history pill names if name changed without full re-render stealing focus
+            renderHistoryBar();
+        }
+
+        function toggleEliminateOpponent(opponentId) {
+            const enemy = appState.opponents.find(o => o.id === opponentId);
+            if (!enemy) return;
+
+            enemy.eliminated = !enemy.eliminated;
+            saveState();
+            updateUI();
+
+            if (enemy.eliminated) {
+                showToast(`💀 ${enemy.name} tereliminasi! Peluang kocokan dihitung ulang.`, 'warning');
+            } else {
+                showToast(`✨ ${enemy.name} dipulihkan ke lobby aktif.`, 'success');
+            }
+        }
+
+        // ==========================================
+        // 5. RENDERING ENGINE
+        // ==========================================
+        function renderHistoryBar() {
+            const container = document.getElementById('horizontal-history-bar');
+            const badge = document.getElementById('history-count-badge');
+            const roundHeader = document.getElementById('header-round-num');
+            const undoBtn = document.getElementById('btn-undo');
+
+            roundHeader.textContent = appState.history.length + 1;
+            badge.textContent = `${appState.history.length} Ronde`;
+            undoBtn.disabled = appState.history.length === 0;
+
+            if (appState.history.length === 0) {
+                container.innerHTML = `
+                    <div class="text-xs text-slate-500 py-1.5 px-2 italic">
+                        Belum ada riwayat. Pencet <strong class="text-emerald-400 not-italic">"⚔️ ABIS LAWAN INI!"</strong> pada kartu musuh setelah selesai bertarung.
+                    </div>
+                `;
+                return;
+            }
+
+            // Sinkronkan nama terbaru dari roster jika user mengedit nama setelah ronde berlangsung
+            const nameMap = {};
+            appState.opponents.forEach(o => { nameMap[o.id] = o.name; });
+
+            container.innerHTML = appState.history.map((item, idx) => {
+                const isLatest = idx === appState.history.length - 1;
+                const isCreep = item.type === 'CREEP';
+                const displayName = isCreep ? 'Creep' : (nameMap[item.opponentId] || item.opponentName);
+
+                let pillClass = 'bg-slate-950 border-slate-800 text-slate-300';
+                if (isCreep) {
+                    pillClass = 'bg-indigo-950/60 border-indigo-500/40 text-indigo-300';
+                } else if (isLatest) {
+                    pillClass = 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200 shadow-sm shadow-emerald-500/10';
+                }
+
+                return `
+                <div class="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs ${pillClass}">
+                    <span class="font-gaming font-bold ${isLatest ? 'text-emerald-400' : 'text-slate-400'}">
+                        R${item.round}
+                    </span>
+                    <span class="font-semibold max-w-[110px] truncate">${displayName}</span>
+                    ${item.isOverride ? `<span class="text-[9px] px-1 rounded bg-amber-500/20 text-amber-300 font-bold" title="Override">OVR</span>` : ''}
+                </div>
+                ${idx < appState.history.length - 1 ? `<i class="fa-solid fa-chevron-right text-[10px] text-slate-600 shrink-0"></i>` : ''}
+                `;
+            }).join('');
+
+            // Auto-scroll ke ujung kanan (ronde terbaru)
+            container.scrollLeft = container.scrollWidth;
+        }
+
+        function renderControlPanel(state) {
+            document.getElementById('active-players-text').textContent = `${state.totalActivePlayers}/8`;
+
+            const mirrorBadge = document.getElementById('global-mirror-badge');
+            if (state.isOddLobby) {
+                mirrorBadge.classList.remove('hidden');
+            } else {
+                mirrorBadge.classList.add('hidden');
+            }
+
+            const oddsSummary = document.getElementById('odds-summary-text');
+            if (state.aliveEnemyCount === 0) {
+                oddsSummary.textContent = '🏆 CHAMPION! Semua Musuh Gugur';
+            } else {
+                oddsSummary.textContent = `1 dari ${state.candidateCount} Kandidat • Peluang ${state.baseChance}%`;
+            }
+
+            document.getElementById('active-cd-label').textContent = `Aktif: ${state.effectiveCD} Lawan Terakhir`;
+
+            // Update style tombol mode cooldown
+            ['AUTO', 2, 3, 4].forEach(mode => {
+                const btn = document.getElementById(`cd-btn-${mode}`);
+                if (!btn) return;
+                const isActive = appState.cooldownMode === mode;
+                btn.className = isActive
+                    ? 'cd-mode-btn px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-indigo-600 border-indigo-400 text-white shadow-md shadow-indigo-600/20 flex items-center justify-center gap-1.5'
+                    : 'cd-mode-btn px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200 flex items-center justify-center gap-1.5';
+            });
+
+            const cdExplain = document.getElementById('cd-explanation-text');
+            if (appState.cooldownMode === 'AUTO') {
+                cdExplain.textContent = `Auto-Adaptif aktif: Dengan ${state.totalActivePlayers} pemain hidup, ${state.effectiveCD} lawan terakhir otomatis masuk Zona Aman.`;
+            } else {
+                cdExplain.textContent = `Mode Manual (${appState.cooldownMode} Ronde): Maksimal ${state.effectiveCD} lawan terakhir dimasukkan ke Zona Aman.`;
+            }
+        }
+
+        function renderZone1(state) {
+            const grid = document.getElementById('zone1-grid');
+            const pill = document.getElementById('zone1-count-pill');
+            pill.textContent = `${state.inPool.length} Kandidat Aktif`;
+
+            if (state.inPool.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center">
+                        <i class="fa-solid fa-trophy text-3xl text-amber-400 mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-200">Tidak ada musuh aktif tersisa di lobby!</p>
+                        <p class="text-xs text-slate-400 mt-1">Klik Reset Match di pojok kanan atas untuk memulai game baru.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = state.inPool.map(enemy => {
+                const lastEncounterText = enemy.roundsAgo === null
+                    ? 'Belum pernah ketemu'
+                    : `Terakhir ketemu ${enemy.roundsAgo} ronde lalu`;
+
+                const synergyOptionsHtml = SYNERGY_OPTIONS.map(syn => `
+                    <option value="${syn}" ${enemy.synergy === syn ? 'selected' : ''}>
+                        ${syn === '' ? '+ Pilih Sinergi Utama' : syn}
+                    </option>
+                `).join('');
+
+                return `
+                <div class="bg-slate-900 border-2 border-emerald-500/60 radar-card-glow rounded-2xl p-3.5 flex flex-col justify-between gap-3 transition-all">
+                    
+                    <!-- Top Row: Badges & Probability -->
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                    DALAM KOCOKAN
+                                </span>
+                                ${state.isOddLobby ? `
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                        ⚠️ POTENSI MIRROR
+                                    </span>
+                                ` : ''}
+                            </div>
+                            <span class="font-gaming font-extrabold text-2xl text-emerald-400 leading-none">
+                                ${enemy.chance}%
+                            </span>
+                        </div>
+
+                        <!-- Quick Name Input -->
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 font-gaming font-bold text-xs text-indigo-300 shrink-0">
+                                P${enemy.slot}
+                            </span>
+                            <input type="text"
+                                value="${enemy.name}"
+                                onchange="updateOpponentData('${enemy.id}', 'name', this.value)"
+                                placeholder="Nama / Commander..."
+                                class="flex-1 bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-2.5 py-1.5 text-sm font-bold text-white placeholder-slate-500 focus:outline-none min-w-0 transition">
+                        </div>
+
+                        <!-- Synergy Dropdown & Last Seen Info -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                            <select onchange="updateOpponentData('${enemy.id}', 'synergy', this.value)"
+                                class="bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-indigo-300 focus:outline-none cursor-pointer">
+                                ${synergyOptionsHtml}
+                            </select>
+
+                            <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] text-slate-400">
+                                <i class="fa-regular fa-clock text-emerald-400 shrink-0"></i>
+                                <span class="truncate">${lastEncounterText}</span>
+                            </div>
+                        </div>
+
+                        <!-- Positioning Note Input -->
+                        <div class="relative">
+                            <i class="fa-solid fa-location-crosshairs absolute left-3 top-1/2 -translate-y-1/2 text-amber-400 text-xs"></i>
+                            <input type="text"
+                                value="${enemy.note}"
+                                onchange="updateOpponentData('${enemy.id}', 'note', this.value)"
+                                placeholder="Catatan posisi (misal: Carry Pojok Kiri, Assassin Kanan)..."
+                                class="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl pl-8 pr-3 py-1.5 text-xs text-amber-200 placeholder-slate-500 focus:outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- Bottom Action Row -->
+                    <div class="flex items-center gap-2 pt-1">
+                        <button onclick="recordBattle('${enemy.id}', false)"
+                            class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.98] text-slate-950 font-gaming font-extrabold text-base py-2.5 px-3 rounded-xl shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2 cursor-pointer tap-highlight-transparent">
+                            <span>⚔️ ABIS LAWAN INI!</span>
+                        </button>
+
+                        <button onclick="toggleEliminateOpponent('${enemy.id}')"
+                            class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0">
+                            <span>💀 Gugur</span>
+                        </button>
+                    </div>
+
+                </div>
+                `;
+            }).join('');
+        }
+
+        function renderZone2(state) {
+            const grid = document.getElementById('zone2-grid');
+            const pill = document.getElementById('zone2-count-pill');
+            pill.textContent = `${state.inCooldown.length} Aman`;
+
+            if (state.inCooldown.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-slate-900/40 border border-slate-800/70 rounded-2xl p-4 text-center text-xs text-slate-500">
+                        Belum ada musuh di Zona Cooldown. Lawan yang baru saja kamu kalahkan/hadapi akan muncul di sini.
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = state.inCooldown.map(enemy => `
+                <div class="bg-slate-900/75 border border-amber-500/35 rounded-2xl p-3 flex flex-col justify-between gap-2.5 opacity-90 hover:opacity-100 transition">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                AMAN / COOLDOWN
+                            </span>
+                            <span class="text-[11px] font-semibold text-amber-400">
+                                Baru dilawan ${enemy.roundsAgo} ronde lalu
+                            </span>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="font-gaming font-bold text-lg text-slate-100 truncate">
+                                <span class="text-slate-500 text-sm mr-1">P${enemy.slot}</span>${enemy.name}
+                            </h3>
+                            ${enemy.synergy ? `
+                                <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold shrink-0">
+                                    ${enemy.synergy}
+                                </span>
+                            ` : ''}
+                        </div>
+
+                        ${enemy.note ? `
+                            <p class="text-[11px] text-slate-400 mt-1 truncate">
+                                <i class="fa-solid fa-location-dot text-amber-500/70 mr-1"></i>${enemy.note}
+                            </p>
+                        ` : ''}
+                    </div>
+
+                    <!-- Emergency Override + Eliminate -->
+                    <div class="flex items-center gap-2 pt-1 border-t border-slate-800/80">
+                        <button onclick="recordBattle('${enemy.id}', true)"
+                            class="flex-1 bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-500/35 py-1.5 px-2.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                            title="Gunakan jika sistem game meleset / ketemu mirror">
+                            <i class="fa-solid fa-bolt"></i>
+                            <span>Tetap Ketemu (Override)</span>
+                        </button>
+
+                        <button onclick="toggleEliminateOpponent('${enemy.id}')"
+                            class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-slate-700 text-[11px] font-bold transition cursor-pointer shrink-0">
+                            💀 Gugur
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderZone3(state) {
+            const grid = document.getElementById('zone3-grid');
+            const countNum = document.getElementById('zone3-count-num');
+            countNum.textContent = state.eliminatedEnemies.length;
+
+            if (state.eliminatedEnemies.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-slate-900/30 border border-slate-800/60 rounded-xl p-3 text-center text-xs text-slate-500">
+                        Belum ada pemain yang tereliminasi.
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = state.eliminatedEnemies.map(enemy => `
+                <div class="bg-slate-900/50 border border-rose-950/70 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-bold text-rose-400/80 line-through truncate">
+                                P${enemy.slot} • ${enemy.name}
+                            </span>
+                        </div>
+                        ${enemy.synergy ? `<span class="text-[10px] text-slate-500 block truncate">${enemy.synergy}</span>` : ''}
+                    </div>
+
+                    <button onclick="toggleEliminateOpponent('${enemy.id}')"
+                        class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-500/20 text-slate-300 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 text-[11px] font-semibold transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // 6. MODAL & TOAST NOTIFICATIONS
+        // ==========================================
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetMatch() {
+            appState.opponents = JSON.parse(JSON.stringify(DEFAULT_OPPONENTS));
+            appState.history = [];
+            appState.cooldownMode = 'AUTO';
+            saveState();
+            closeResetModal();
+            updateUI();
+            showToast('Match baru dimulai! Semua data pool & riwayat di-reset.', 'info');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            let colors = 'bg-slate-800 border-indigo-500/60 text-slate-100';
+            if (type === 'warning') colors = 'bg-amber-950 border-amber-500 text-amber-100';
+            if (type === 'success') colors = 'bg-emerald-950 border-emerald-500 text-emerald-100';
+
+            toast.className = `${colors} border px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${message}</span>`;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        // ==========================================
+        // 7. MASTER RENDER & INIT
+        // ==========================================
+        function updateUI() {
+            const computedState = computePoolState();
+            renderHistoryBar();
+            renderControlPanel(computedState);
+            renderZone1(computedState);
+            renderZone2(computedState);
+            renderZone3(computedState);
+        }
+
+        window.onload = function() {
+            loadState();
+            updateUI();
+        };
+    </script>
+</body>
+</html>
